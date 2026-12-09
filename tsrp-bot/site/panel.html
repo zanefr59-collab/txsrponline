@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Staff Panel · Texas State Roleplay</title>
+<link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+<div class="wrap">
+
+  <nav class="nav">
+    <a class="brand" href="index.html"><span class="flag">★</span><span data-server-name>Texas State Roleplay</span></a>
+    <div class="nav-links">
+      <a href="roster.html" data-page="roster">Staff Roster</a>
+      <a href="changelog.html" data-page="changelog">Changelog</a>
+      <a class="btn btn-red" href="panel.html">Staff Panel</a>
+    </div>
+  </nav>
+
+  <section class="section">
+    <div class="section-head"><h2>Staff Panel</h2><span class="muted" id="who"></span></div>
+
+    <!-- key gate -->
+    <div class="form" id="gate">
+      <label for="key">Staff key</label>
+      <input id="key" type="password" placeholder="Paste the staff key" autocomplete="off" />
+      <div style="margin-top:18px"><button class="btn btn-red" id="unlock">Unlock panel</button></div>
+      <p class="note">This is the <code>SITE_API_KEY</code> set on the bot in Render. Ask an admin for it — it is stored only in your own browser.</p>
+      <div class="msg err" id="gate-msg"></div>
+    </div>
+
+    <!-- post an update -->
+    <div class="form" id="editor" style="display:none">
+      <label for="title">Update title</label>
+      <input id="title" maxlength="120" placeholder="Winter event starts Friday" />
+
+      <label for="tag">Label</label>
+      <select id="tag">
+        <option>Update</option><option>Event</option><option>Rules</option><option>Staff</option><option>Fix</option>
+      </select>
+
+      <label for="body">Details</label>
+      <textarea id="body" maxlength="4000" placeholder="What changed, when it starts, what players need to know…"></textarea>
+
+      <label for="author">Posted by</label>
+      <input id="author" maxlength="60" placeholder="Your name or rank" />
+
+      <div style="margin-top:20px; display:flex; gap:12px">
+        <button class="btn btn-red" id="post">Publish update</button>
+        <button class="btn" id="logout">Lock panel</button>
+      </div>
+      <p class="note">Publishing puts it on the homepage and the changelog instantly, and posts it in Discord if a changelog channel is set on the bot.</p>
+      <div class="msg" id="msg"></div>
+    </div>
+
+    <div id="existing" style="margin-top:36px"></div>
+  </section>
+
+  <footer class="footer">
+    <span data-server-name>Texas State Roleplay</span>
+    <span><a href="#" data-invite>Discord</a></span>
+  </footer>
+
+</div>
+
+<script src="assets/config.js"></script>
+<script src="assets/app.js"></script>
+<script>
+  renderNav('panel');
+  const $ = (s) => document.querySelector(s);
+  let KEY = sessionStorage.getItem('tsrp_key') || '';
+
+  function show(unlocked) {
+    $('#gate').style.display = unlocked ? 'none' : 'block';
+    $('#editor').style.display = unlocked ? 'block' : 'none';
+    $('#who').textContent = unlocked ? 'Unlocked' : '';
+    if (unlocked) listUpdates();
+  }
+
+  async function verify(key) {
+    return api('/verify', { method: 'POST', headers: { 'x-api-key': key, 'Content-Type': 'application/json' }, body: '{}' });
+  }
+
+  $('#unlock').onclick = async () => {
+    const key = $('#key').value.trim();
+    $('#gate-msg').textContent = '';
+    if (!key) return;
+    try {
+      await verify(key);
+      KEY = key;
+      sessionStorage.setItem('tsrp_key', key);
+      show(true);
+    } catch (err) {
+      $('#gate-msg').textContent = err.message.includes('401') || /key/i.test(err.message) ? 'That key was rejected.' : err.message;
+    }
+  };
+
+  $('#logout').onclick = () => { sessionStorage.removeItem('tsrp_key'); KEY = ''; show(false); };
+
+  $('#post').onclick = async () => {
+    const payload = {
+      title: $('#title').value.trim(),
+      body: $('#body').value.trim(),
+      tag: $('#tag').value,
+      author: $('#author').value.trim() || 'TSRP Staff',
+    };
+    const msg = $('#msg');
+    msg.className = 'msg';
+    if (!payload.title || !payload.body) { msg.className = 'msg err'; msg.textContent = 'Title and details are both required.'; return; }
+    try {
+      await api('/changelog', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-api-key': KEY },
+        body: JSON.stringify(payload),
+      });
+      msg.className = 'msg ok';
+      msg.textContent = 'Published — it is live on the site now.';
+      $('#title').value = ''; $('#body').value = '';
+      listUpdates();
+    } catch (err) {
+      msg.className = 'msg err';
+      msg.textContent = err.message;
+    }
+  };
+
+  async function listUpdates() {
+    try {
+      const { updates } = await api('/changelog');
+      $('#existing').innerHTML = updates.length
+        ? `<h3 style="font-size:18px">Published updates</h3>` + updates.map((u) => `
+            <article class="update">
+              <h3>${esc(u.title)}</h3>
+              <div><span class="tag">${esc(u.tag)}</span><span class="stamp">${ago(u.at)} · ${esc(u.by)}</span>
+              <button class="btn" style="float:right;padding:6px 12px;font-size:13px" onclick="del('${u.id}')">Delete</button></div>
+              <p>${esc(u.body)}</p>
+            </article>`).join('')
+        : '';
+    } catch { /* ignore */ }
+  }
+
+  async function del(id) {
+    if (!confirm('Delete this update?')) return;
+    try {
+      await api(`/changelog/${id}`, { method: 'DELETE', headers: { 'x-api-key': KEY } });
+      listUpdates();
+    } catch (err) { alert(err.message); }
+  }
+
+  show(Boolean(KEY));
+</script>
+</body>
+</html>

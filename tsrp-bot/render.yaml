@@ -1,0 +1,29 @@
+# Render Blueprint for the TSRP ERLC bot.
+# In Render: New + -> Blueprint -> pick your repo. Or create a Web Service
+# manually with build "npm install" and start "npm start".
+services:
+  - type: web
+    name: tsrp-erlc-bot
+    runtime: node
+    plan: free            # free sleeps after 15 min idle; use starter to stay on 24/7
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: DISCORD_TOKEN
+        sync: false       # set in the Render dashboard, never in git
+      - key: CLIENT_ID
+        sync: false
+      - key: GUILD_ID
+        sync: false
+      - key: ERLC_API_KEY
+        sync: false
+      - key: DATA_DIR
+        value: /data
+    disk:
+      name: tsrp-data     # keeps shifts, strikes and roster across restarts
+      mountPath: /data
+      sizeGB: 1

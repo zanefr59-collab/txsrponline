@@ -1,0 +1,19 @@
+{
+  "name": "tsrp-erlc-bot",
+  "version": "1.0.0",
+  "description": "Texas State Roleplay (TSRP) ERLC Discord bot - sessions, shifts, staff management, moderation, tickets, ERLC stats",
+  "main": "index.js",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "deploy": "node src/deploy.js"
+  },
+  "dependencies": {
+    "discord.js": "^14.16.3",
+    "express": "^4.21.2",
+    "dotenv": "^16.4.7"
+  }
+}
