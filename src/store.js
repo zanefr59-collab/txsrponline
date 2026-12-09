@@ -26,6 +26,9 @@ const DEFAULTS = {
   appsOpen: {},      // position -> true/false (closed positions reject new apps)
   panels: {},        // panelId -> { title, description, mode, options: [...] }
   changelog: [],     // [{ id, title, body, tag, by, at }] -> shown on the website
+  punishments: [],   // [{ id, user, type, reason, by, at }] -> staff dashboard
+  ticketLog: [],     // [{ number, type, userId, closedBy, at }] -> dashboard
+  quotaExempt: {},   // userId -> { reason, by, at }
   settings: {        // set by /setup and /setchannel — these win over env vars
     channels: {},    // e.g. sessionChannel -> "123..."
     roles: {},       // staffRole, modRole, adminRole, managementRole, ...
