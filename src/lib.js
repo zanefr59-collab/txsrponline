@@ -12,9 +12,45 @@ function channelId(key) {
   return store.db.settings?.channels?.[key] || config.ids[key] || null;
 }
 
-/** Same idea for roles (staffRole, modRole, adminRole, managementRole, ...). */
+/**
+ * Roles for a tier. A tier can be stored as:
+ *   "123"                      a single role id (legacy / env var)
+ *   ["123", "456"]             several roles — any of them counts
+ *   { above: "123" }           that role and every role ranked above it
+ * Returns { ids: [...], above: id|null }.
+ */
+function roleConfig(key) {
+  const raw = store.db.settings?.roles?.[key] ?? config.ids[key] ?? null;
+  if (!raw) return { ids: [], above: null };
+  if (typeof raw === 'string') return { ids: [raw], above: null };
+  if (Array.isArray(raw)) return { ids: raw, above: null };
+  if (raw.above) return { ids: raw.ids || [], above: raw.above };
+  return { ids: raw.ids || [], above: null };
+}
+
+/** First role id for a tier — used where a single role has to be pinged. */
 function roleId(key) {
-  return store.db.settings?.roles?.[key] || config.ids[key] || null;
+  const { ids, above } = roleConfig(key);
+  return ids[0] || above || null;
+}
+
+/** Does this member satisfy the tier (by role list or by rank threshold)? */
+function memberInTier(member, key) {
+  const { ids, above } = roleConfig(key);
+  if (ids.some((id) => member.roles.cache.has(id))) return true;
+  if (above) {
+    const threshold = member.guild.roles.cache.get(above);
+    if (threshold && member.roles.highest.position >= threshold.position) return true;
+  }
+  return false;
+}
+
+/** Is any role configured at all for these tiers? */
+function tiersConfigured(keys) {
+  return keys.some((k) => {
+    const { ids, above } = roleConfig(k);
+    return ids.length > 0 || Boolean(above);
+  });
 }
 
 function baseEmbed(opts = {}) {
@@ -40,9 +76,8 @@ function errEmbed(description, title = 'Error') {
 function hasRole(member, ...roleKeys) {
   if (!member) return false;
   if (member.permissions.has(PermissionFlagsBits.Administrator)) return true;
-  const ids = roleKeys.map((k) => roleId(k)).filter(Boolean);
-  if (!ids.length) return member.permissions.has(PermissionFlagsBits.ManageGuild);
-  return ids.some((id) => member.roles.cache.has(id));
+  if (!tiersConfigured(roleKeys)) return member.permissions.has(PermissionFlagsBits.ManageGuild);
+  return roleKeys.some((k) => memberInTier(member, k));
 }
 
 const isStaff = (m) => hasRole(m, 'staffRole', 'modRole', 'adminRole', 'managementRole');
@@ -114,5 +149,6 @@ const erlcCommand = (command) => erlc('/server/command', { command });
 module.exports = {
   baseEmbed, okEmbed, errEmbed,
   hasRole, isStaff, isMod, isAdmin, isManagement,
-  logTo, dur, parseDuration, erlc, erlcCommand, channelId, roleId,
+  logTo, dur, parseDuration, erlc, erlcCommand,
+  channelId, roleId, roleConfig, memberInTier, tiersConfigured,
 };

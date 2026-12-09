@@ -8,7 +8,8 @@ const {
 } = require('discord.js');
 const config = require('../config');
 const store = require('../store');
-const { baseEmbed, okEmbed, errEmbed, channelId, roleId } = require('../lib');
+const { baseEmbed, okEmbed, errEmbed, channelId, roleId, roleConfig } = require('../lib');
+const persist = require('../persist');
 
 // key -> { name, topic, staffOnly }
 const CHANNELS = {
@@ -128,6 +129,7 @@ module.exports = [
         }
       }
       store.save();
+      await persist.backup(interaction.client);
 
       // Post the panels so the server is usable immediately.
       const postPanels = interaction.options.getBoolean('post_panels') ?? true;
@@ -203,6 +205,7 @@ module.exports = [
       const ch = interaction.options.getChannel('channel');
       db.settings.channels[feature] = ch.id;
       store.save();
+      await persist.backup(interaction.client);
       return interaction.reply({ embeds: [okEmbed(`**${feature}** now posts to ${ch}.`)], flags: MessageFlags.Ephemeral });
     },
   },
@@ -210,10 +213,23 @@ module.exports = [
   {
     data: new SlashCommandBuilder()
       .setName('setrole')
-      .setDescription('Set which role counts as staff, mod, admin or management')
-      .addStringOption((o) => o.setName('tier').setDescription('Permission tier').setRequired(true)
-        .addChoices(...Object.keys(ROLE_KEYS).map((k) => ({ name: k, value: k }))))
-      .addRoleOption((o) => o.setName('role').setDescription('Role').setRequired(true))
+      .setDescription('Choose which roles count as staff, mod, admin or management')
+      .addSubcommand((s) => s.setName('add').setDescription('Add one role to a tier (repeat for more)')
+        .addStringOption((o) => o.setName('tier').setDescription('Permission tier').setRequired(true)
+          .addChoices(...Object.keys(ROLE_KEYS).map((k) => ({ name: k, value: k }))))
+        .addRoleOption((o) => o.setName('role').setDescription('Role to add').setRequired(true)))
+      .addSubcommand((s) => s.setName('above').setDescription('Tier = this role and every role ranked above it')
+        .addStringOption((o) => o.setName('tier').setDescription('Permission tier').setRequired(true)
+          .addChoices(...Object.keys(ROLE_KEYS).map((k) => ({ name: k, value: k }))))
+        .addRoleOption((o) => o.setName('role').setDescription('Lowest role that counts').setRequired(true)))
+      .addSubcommand((s) => s.setName('remove').setDescription('Remove one role from a tier')
+        .addStringOption((o) => o.setName('tier').setDescription('Permission tier').setRequired(true)
+          .addChoices(...Object.keys(ROLE_KEYS).map((k) => ({ name: k, value: k }))))
+        .addRoleOption((o) => o.setName('role').setDescription('Role to remove').setRequired(true)))
+      .addSubcommand((s) => s.setName('clear').setDescription('Clear every role from a tier')
+        .addStringOption((o) => o.setName('tier').setDescription('Permission tier').setRequired(true)
+          .addChoices(...Object.keys(ROLE_KEYS).map((k) => ({ name: k, value: k })))))
+      .addSubcommand((s) => s.setName('list').setDescription('Show what each tier is set to'))
       .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
 
     async execute(interaction) {
@@ -223,11 +239,69 @@ module.exports = [
       const db = store.db;
       db.settings = db.settings || { channels: {}, roles: {} };
       db.settings.roles = db.settings.roles || {};
+      const sub = interaction.options.getSubcommand();
+
+      const describe = (label, key) => {
+        const { ids, above } = roleConfig(key);
+        if (above) return `**${label}** → <@&${above}> and every role above it`;
+        if (ids.length) return `**${label}** → ${ids.map((id) => `<@&${id}>`).join(', ')}`;
+        return `**${label}** → *not set*`;
+      };
+
+      if (sub === 'list') {
+        return interaction.reply({
+          embeds: [baseEmbed({
+            title: '🔐 Permission Tiers',
+            description: [
+              Object.entries(ROLE_KEYS).map(([label, key]) => describe(label, key)).join('\n'),
+              '',
+              'Add more with `/setrole add`, or cover a whole hierarchy at once with `/setrole above`.',
+            ].join('\n'),
+          })],
+          flags: MessageFlags.Ephemeral,
+        });
+      }
+
       const tier = interaction.options.getString('tier');
+      const key = ROLE_KEYS[tier];
+
+      if (sub === 'clear') {
+        delete db.settings.roles[key];
+        store.save();
+        await persist.backup(interaction.client);
+        return interaction.reply({ embeds: [okEmbed(`Cleared every role from **${tier}**.`)], flags: MessageFlags.Ephemeral });
+      }
+
       const role = interaction.options.getRole('role');
-      db.settings.roles[ROLE_KEYS[tier]] = role.id;
+
+      if (sub === 'above') {
+        db.settings.roles[key] = { above: role.id };
+        store.save();
+        await persist.backup(interaction.client);
+        const count = interaction.guild.roles.cache.filter((r) => r.position >= role.position && r.id !== interaction.guild.roles.everyone.id).size;
+        return interaction.reply({
+          embeds: [okEmbed(`**${tier}** is now ${role} **and every role ranked above it** — ${count} role(s) in total.\n\nMove a role above ${role} in Server Settings and it gets ${tier} access automatically.`)],
+          flags: MessageFlags.Ephemeral,
+        });
+      }
+
+      const current = roleConfig(key);
+      let ids = current.above ? [] : [...current.ids];
+
+      if (sub === 'add') {
+        if (ids.includes(role.id)) return interaction.reply({ embeds: [errEmbed(`${role} is already in **${tier}**.`)], flags: MessageFlags.Ephemeral });
+        ids.push(role.id);
+      } else {
+        ids = ids.filter((id) => id !== role.id);
+      }
+
+      db.settings.roles[key] = ids;
       store.save();
-      return interaction.reply({ embeds: [okEmbed(`**${tier}** is now ${role}.`)], flags: MessageFlags.Ephemeral });
+      await persist.backup(interaction.client);
+      return interaction.reply({
+        embeds: [okEmbed(`${sub === 'add' ? 'Added' : 'Removed'} ${role} ${sub === 'add' ? 'to' : 'from'} **${tier}**.\n\n${describe(tier, key)}`)],
+        flags: MessageFlags.Ephemeral,
+      });
     },
   },
 
@@ -243,8 +317,10 @@ module.exports = [
         return `**${k}** → ${id ? `<#${id}>` : '*not set*'}`;
       });
       const roleLines = Object.entries(ROLE_KEYS).map(([label, key]) => {
-        const id = roleId(key);
-        return `**${label}** → ${id ? `<@&${id}>` : '*not set*'}`;
+        const { ids, above } = roleConfig(key);
+        if (above) return `**${label}** → <@&${above}> and above`;
+        if (ids.length) return `**${label}** → ${ids.map((id) => `<@&${id}>`).join(', ')}`;
+        return `**${label}** → *not set*`;
       });
       return interaction.reply({
         embeds: [baseEmbed({

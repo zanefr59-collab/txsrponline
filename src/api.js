@@ -86,6 +86,8 @@ module.exports = function api(client) {
     }
   };
 
+  require('./dashboard-api')(router, client, requireKey);
+
   router.get('/status', async (_req, res) => {
     const db = store.db;
     const live = await liveStatus();

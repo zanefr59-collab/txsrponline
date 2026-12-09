@@ -70,6 +70,7 @@ async function registerCommands() {
 // ------------------------------------------------------------------- events
 client.once(Events.ClientReady, async () => {
   console.log(`[bot] logged in as ${client.user.tag}`);
+  await require('./src/persist').restore(client);
   await registerCommands();
 
   const setStatus = () => {

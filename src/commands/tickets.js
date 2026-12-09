@@ -200,6 +200,16 @@ async function closeTicket(interaction) {
     }).catch(() => null);
   }
 
+  store.db.ticketLog.unshift({
+    number: t.number,
+    type: t.type,
+    userId: t.userId,
+    claimedBy: t.claimedBy,
+    closedBy: interaction.user.id,
+    closedByName: interaction.member?.displayName || interaction.user.username,
+    at: Date.now(),
+  });
+  store.db.ticketLog = store.db.ticketLog.slice(0, 300);
   delete store.db.tickets[interaction.channel.id];
   store.save();
   setTimeout(() => interaction.channel.delete().catch(() => null), 5000);

@@ -5,205 +5,186 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Staff Panel · Texas State Roleplay</title>
 <link rel="stylesheet" href="assets/style.css" />
+<link rel="stylesheet" href="assets/panel.css" />
 </head>
-<body>
-<div class="wrap">
+<body class="panel-body">
 
-  <nav class="nav">
-    <a class="brand" href="index.html"><span class="flag">★</span><span data-server-name>Texas State Roleplay</span></a>
-    <div class="nav-links">
-      <a href="roster.html" data-page="roster">Staff Roster</a>
-      <a href="changelog.html" data-page="changelog">Changelog</a>
-      <a class="btn btn-primary" href="panel.html">Staff Panel</a>
-    </div>
-  </nav>
+<!-- ------------------------------------------------------------ sign-in -->
+<div id="gate" class="gate">
+  <div class="gate-card">
+    <div class="gate-mark">★</div>
+    <h1>TSRP Staff Panel</h1>
+    <p class="muted">Sign in with Discord. Only members holding a staff role in Texas State Roleplay can get in.</p>
+    <button class="btn btn-primary" id="login">Sign in with Discord</button>
+    <div class="msg err" id="gate-msg"></div>
+    <details>
+      <summary class="muted">Use a staff key instead</summary>
+      <input id="key" type="password" placeholder="Staff key" autocomplete="off" />
+      <button class="btn" id="unlock">Unlock</button>
+    </details>
+    <a class="muted back" href="index.html">← Back to website</a>
+  </div>
+</div>
 
-  <section class="section">
-    <div class="section-head"><h2>Staff Panel</h2><span class="muted" id="who"></span></div>
+<!-- ----------------------------------------------------------- dashboard -->
+<div id="app" class="shell" style="display:none">
 
-    <!-- sign in -->
-    <div class="form" id="gate">
-      <div class="signin">
-        <p class="muted" style="margin-top:0">Sign in with your Discord account. Only members with a staff role in the TSRP server can post updates.</p>
-        <button class="btn btn-primary" id="login">Sign in with Discord</button>
-        <div class="who" id="gate-msg"></div>
+  <aside class="side">
+    <div class="side-brand"><span class="flag">★</span><div><strong>TSRP Panel</strong></div></div>
+
+    <nav class="side-nav">
+      <button class="nav-item active" data-view="dashboard"><span>▦</span> Dashboard</button>
+      <button class="nav-item" data-view="tickets"><span>⟲</span> Ticket Transcripts</button>
+
+      <div class="side-label">Oversight</div>
+      <button class="nav-item" data-view="supervisory"><span>⛉</span> Supervisory</button>
+
+      <div class="side-label">Administration</div>
+      <button class="nav-item" data-view="management"><span>⚇</span> Management</button>
+    </nav>
+
+    <div class="side-foot">
+      <a class="nav-item" href="index.html"><span>↩</span> Back to Website</a>
+      <div class="me">
+        <div class="me-avatar" id="me-avatar">★</div>
+        <div class="me-text">
+          <strong id="me-name">—</strong>
+          <small id="me-tier">—</small>
+        </div>
+        <button class="icon-btn" id="logout" title="Sign out">⎋</button>
       </div>
-      <details style="margin-top:22px">
-        <summary class="muted" style="cursor:pointer;font-size:13px">Use a staff key instead</summary>
-        <label for="key">Staff key</label>
-        <input id="key" type="password" placeholder="Paste the staff key" autocomplete="off" />
-        <div style="margin-top:14px"><button class="btn" id="unlock">Unlock with key</button></div>
-        <p class="note">This is the <code>SITE_API_KEY</code> set on the bot in Render — a fallback for when Discord sign-in is unavailable.</p>
-      </details>
     </div>
+  </aside>
 
-    <!-- post an update -->
-    <div class="form" id="editor" style="display:none">
-      <label for="title">Update title</label>
-      <input id="title" maxlength="120" placeholder="Winter event starts Friday" />
+  <main class="main">
 
-      <label for="tag">Label</label>
-      <select id="tag">
-        <option>Update</option><option>Event</option><option>Rules</option><option>Staff</option><option>Fix</option>
-      </select>
+    <!-- ============================================== dashboard view -->
+    <section data-pane="dashboard">
+      <div class="pane-head"><h1>Dashboard</h1></div>
 
-      <label for="body">Details</label>
-      <textarea id="body" maxlength="4000" placeholder="What changed, when it starts, what players need to know…"></textarea>
-
-      <div style="margin-top:20px; display:flex; gap:12px">
-        <button class="btn btn-primary" id="post">Publish update</button>
-        <button class="btn" id="logout">Sign out</button>
+      <div class="hero-card">
+        <div class="hero-id">
+          <div class="hero-avatar" id="hero-avatar">★</div>
+          <strong id="hero-name">—</strong>
+          <span class="status-chip" id="server-chip">Checking…</span>
+        </div>
+        <div class="actions">
+          <button class="action" data-action="lookup">⌕ Player Lookup</button>
+          <button class="action" data-action="loa">🗓 Manage LOA</button>
+          <button class="action" data-action="quota">☗ Quota Exemption</button>
+          <button class="action" data-action="leaderboard">♕ Leaderboard</button>
+          <button class="action" data-action="shifts">⟳ Shift History</button>
+          <button class="action" data-action="request">◈ Request Staff</button>
+          <button class="action" data-action="command">▶ Run Command</button>
+          <button class="action" data-action="resign">⇥ Resign</button>
+        </div>
       </div>
-      <p class="note">Publishing puts it on the homepage and the changelog instantly, and posts it in the Discord updates channel.</p>
-      <div class="msg" id="msg"></div>
-    </div>
 
-    <div id="existing" style="margin-top:36px"></div>
-  </section>
+      <div class="grid-3">
+        <div class="box">
+          <div class="box-head"><h2 id="players-title">0 Players In-Game</h2></div>
+          <select id="team-filter"><option value="">All Teams (0)</option></select>
+          <input id="player-search" placeholder="Search players" />
+          <div id="players-list" class="list"><p class="muted">Loading…</p></div>
+        </div>
 
-  <footer class="footer">
-    <span data-server-name>Texas State Roleplay</span>
-    <span><a href="#" data-invite>Discord</a></span>
-  </footer>
+        <div class="box">
+          <div class="box-head"><h2>Create New Log</h2></div>
+          <label for="log-user">User</label>
+          <input id="log-user" placeholder="Enter Roblox username" />
+          <label for="log-type">Type</label>
+          <select id="log-type">
+            <option>Warning</option><option>Note</option><option>Kick</option>
+            <option>Ban</option><option>Server Ban</option><option>Blacklist</option>
+          </select>
+          <label for="log-reason">Reason</label>
+          <input id="log-reason" placeholder="Short reason for the action" />
+          <button class="btn btn-primary" id="log-create">Create Log</button>
+          <div class="msg" id="log-msg"></div>
 
+          <div class="box-head" style="margin-top:26px">
+            <h2>In-Game Activity</h2>
+            <button class="mini" id="activity-refresh">Refresh</button>
+          </div>
+          <div id="activity-list" class="list"><p class="muted">No recent activity.</p></div>
+        </div>
+
+        <div class="box">
+          <div class="box-head"><h2>Punishment Logs</h2></div>
+          <input id="log-search" placeholder="Search by username" />
+          <div id="logs-list" class="list tall"><p class="muted">Loading…</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================== tickets view -->
+    <section data-pane="tickets" hidden>
+      <div class="pane-head"><h1>Ticket Transcripts</h1></div>
+      <div class="box"><div id="tickets-list" class="list tall"><p class="muted">Loading…</p></div>
+        <p class="note">Full transcripts are attached to each closed ticket in the ticket-transcripts channel in Discord.</p>
+      </div>
+    </section>
+
+    <!-- ============================================== supervisory view -->
+    <section data-pane="supervisory" hidden>
+      <div class="pane-head"><h1>Supervisory</h1></div>
+      <div class="grid-2">
+        <div class="box">
+          <div class="box-head"><h2>On Duty Now</h2></div>
+          <div id="duty-list" class="list"><p class="muted">Loading…</p></div>
+        </div>
+        <div class="box">
+          <div class="box-head"><h2>Shift Leaderboard</h2></div>
+          <div id="shift-list" class="list"><p class="muted">Loading…</p></div>
+        </div>
+        <div class="box">
+          <div class="box-head"><h2>Leave of Absence</h2></div>
+          <div id="loa-list" class="list"><p class="muted">Loading…</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================== management view -->
+    <section data-pane="management" hidden>
+      <div class="pane-head"><h1>Management</h1></div>
+      <div id="mgmt-gate" class="box"><p class="muted">Admin rank or above required.</p></div>
+      <div id="mgmt" style="display:none">
+        <div class="grid-2">
+          <div class="box">
+            <div class="box-head"><h2>Applications</h2></div>
+            <div id="apps-list" class="list tall"><p class="muted">Loading…</p></div>
+          </div>
+          <div class="box">
+            <div class="box-head"><h2>Callsign Roster</h2></div>
+            <div id="roster-list" class="list tall"><p class="muted">Loading…</p></div>
+          </div>
+        </div>
+        <div class="box" style="margin-top:20px">
+          <div class="box-head"><h2>Publish Website Update</h2></div>
+          <label for="up-title">Title</label>
+          <input id="up-title" maxlength="120" placeholder="Winter event starts Friday" />
+          <label for="up-tag">Label</label>
+          <select id="up-tag"><option>Update</option><option>Event</option><option>Rules</option><option>Staff</option><option>Fix</option></select>
+          <label for="up-body">Details</label>
+          <textarea id="up-body" maxlength="4000" placeholder="What changed…"></textarea>
+          <button class="btn btn-primary" id="up-post">Publish</button>
+          <div class="msg" id="up-msg"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- --------------------------------------------------------------- modal -->
+<div class="modal" id="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head"><h2 id="modal-title">—</h2><button class="icon-btn" id="modal-close">✕</button></div>
+    <div id="modal-body"></div>
+  </div>
 </div>
 
 <script src="assets/config.js"></script>
 <script src="assets/app.js"></script>
-<script>
-  renderNav('panel');
-  const $ = (s) => document.querySelector(s);
-  let TOKEN = sessionStorage.getItem('tsrp_token') || '';
-  let KEY = sessionStorage.getItem('tsrp_key') || '';
-
-  // Pick up #token= / #error= handed back by the bot after Discord sign-in.
-  (function readHash() {
-    if (!location.hash) return;
-    const params = new URLSearchParams(location.hash.slice(1));
-    const t = params.get('token');
-    const e = params.get('error');
-    if (t) {
-      TOKEN = t;
-      sessionStorage.setItem('tsrp_token', t);
-    }
-    if (e) $('#gate-msg').textContent = e;
-    history.replaceState(null, '', location.pathname);
-  })();
-
-  function authHeaders(extra = {}) {
-    if (TOKEN) return { ...extra, Authorization: `Bearer ${TOKEN}` };
-    return { ...extra, 'x-api-key': KEY };
-  }
-
-  function show(unlocked, name, tier) {
-    $('#gate').style.display = unlocked ? 'none' : 'block';
-    $('#editor').style.display = unlocked ? 'block' : 'none';
-    $('#who').innerHTML = unlocked
-      ? (name ? `Signed in as <strong>${esc(name)}</strong> <span class="badge">${esc(tier || 'staff')}</span>` : 'Unlocked with staff key')
-      : '';
-    if (unlocked) listUpdates();
-  }
-
-  $('#login').onclick = () => {
-    const back = location.origin + location.pathname;
-    location.href = `${window.TSRP_CONFIG.API.replace(/\/$/, '')}/api/auth/login?return=${encodeURIComponent(back)}`;
-  };
-
-  $('#unlock').onclick = async () => {
-    const key = $('#key').value.trim();
-    if (!key) return;
-    $('#gate-msg').textContent = '';
-    try {
-      await api('/verify', { method: 'POST', headers: { 'x-api-key': key, 'Content-Type': 'application/json' }, body: '{}' });
-      KEY = key;
-      TOKEN = '';
-      sessionStorage.setItem('tsrp_key', key);
-      sessionStorage.removeItem('tsrp_token');
-      show(true);
-    } catch (err) {
-      $('#gate-msg').textContent = 'That key was rejected.';
-    }
-  };
-
-  $('#logout').onclick = () => {
-    sessionStorage.removeItem('tsrp_token');
-    sessionStorage.removeItem('tsrp_key');
-    TOKEN = ''; KEY = '';
-    show(false);
-  };
-
-  $('#post').onclick = async () => {
-    const payload = {
-      title: $('#title').value.trim(),
-      body: $('#body').value.trim(),
-      tag: $('#tag').value,
-    };
-    const msg = $('#msg');
-    msg.className = 'msg';
-    if (!payload.title || !payload.body) { msg.className = 'msg err'; msg.textContent = 'Title and details are both required.'; return; }
-    try {
-      await api('/changelog', {
-        method: 'POST',
-        headers: authHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify(payload),
-      });
-      msg.className = 'msg ok';
-      msg.textContent = 'Published — it is live on the site now.';
-      $('#title').value = ''; $('#body').value = '';
-      listUpdates();
-    } catch (err) {
-      msg.className = 'msg err';
-      msg.textContent = err.message;
-    }
-  };
-
-  async function listUpdates() {
-    try {
-      const { updates } = await api('/changelog');
-      $('#existing').innerHTML = updates.length
-        ? '<h3 style="font-size:18px">Published updates</h3>' + updates.map((u) => `
-            <article class="update">
-              <h3>${esc(u.title)}</h3>
-              <div><span class="tag">${esc(u.tag)}</span><span class="stamp">${ago(u.at)} · ${esc(u.by)}</span>
-              <button class="btn" style="float:right;padding:6px 12px;font-size:13px" onclick="del('${u.id}')">Delete</button></div>
-              <p>${esc(u.body)}</p>
-            </article>`).join('')
-        : '';
-    } catch { /* ignore */ }
-  }
-
-  async function del(id) {
-    if (!confirm('Delete this update?')) return;
-    try {
-      await api(`/changelog/${id}`, { method: 'DELETE', headers: authHeaders() });
-      listUpdates();
-    } catch (err) { alert(err.message); }
-  }
-
-  // Validate an existing session on load.
-  (async function boot() {
-    if (TOKEN) {
-      try {
-        const me = await api('/auth/me', { headers: { Authorization: `Bearer ${TOKEN}` } });
-        show(true, me.name, me.tier);
-        return;
-      } catch {
-        sessionStorage.removeItem('tsrp_token');
-        TOKEN = '';
-      }
-    }
-    if (KEY) { show(true); return; }
-    show(false);
-
-    // Tell staff up front if sign-in has not been configured on the bot yet.
-    try {
-      const cfg = await api('/auth/config');
-      if (!cfg.enabled) {
-        $('#login').disabled = true;
-        $('#gate-msg').textContent = `Discord sign-in not set up yet (missing ${cfg.missing.join(', ')} on the bot). Use the staff key below.`;
-      }
-    } catch { /* older bot build */ }
-  })();
-</script>
+<script src="assets/panel.js"></script>
 </body>
 </html>
