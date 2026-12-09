@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Texas State Roleplay</title>
+<meta name="description" content="The official website for Texas State Roleplay — live server status, staff on duty and the latest updates." />
+<link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+<div class="wrap">
+
+  <nav class="nav">
+    <a class="brand" href="index.html"><span class="flag">★</span><span data-server-name>Texas State Roleplay</span></a>
+    <div class="nav-links">
+      <a href="roster.html" data-page="roster">Staff Roster</a>
+      <a href="changelog.html" data-page="changelog">Changelog</a>
+      <a class="btn btn-primary" href="panel.html">Staff Panel</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="pill" id="status-pill"><span>Server</span><span class="state" id="status-state">Checking…</span></div>
+    <h1 data-server-name>Texas State Roleplay</h1>
+    <p class="sub" id="tagline">The official website for Texas State Roleplay | Track who's on duty and catch up on the latest server updates.</p>
+  </header>
+
+  <section class="stats">
+    <div class="card"><div class="k">Players</div><div class="v" id="stat-players">—</div></div>
+    <div class="card"><div class="k">In Queue</div><div class="v" id="stat-queue">—</div></div>
+    <div class="card"><div class="k">Staff On Duty</div><div class="v" id="stat-staff">—</div></div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <h2>Latest Updates</h2>
+      <a href="changelog.html">View all</a>
+    </div>
+    <div id="updates"><p class="muted">Loading…</p></div>
+  </section>
+
+  <footer class="footer">
+    <span data-server-name>Texas State Roleplay</span>
+    <span><a href="#" data-invite>Discord</a> &nbsp;·&nbsp; <a href="changelog.html">Changelog</a></span>
+  </footer>
+
+</div>
+
+<script src="assets/config.js"></script>
+<script src="assets/app.js"></script>
+<script>
+  renderNav('home');
+  if (window.TSRP_CONFIG.TAGLINE) document.querySelector('#tagline').textContent = window.TSRP_CONFIG.TAGLINE;
+  loadStatus();
+  setInterval(loadStatus, 30000);
+  api('/changelog')
+    .then((d) => renderUpdates('#updates', d.updates, 3))
+    .catch(() => { document.querySelector('#updates').innerHTML = '<p class="muted">No updates yet.</p>'; });
+</script>
+</body>
+</html>

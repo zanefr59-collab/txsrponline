@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Staff Roster · Texas State Roleplay</title>
+<link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+<div class="wrap">
+
+  <nav class="nav">
+    <a class="brand" href="index.html"><span class="flag">★</span><span data-server-name>Texas State Roleplay</span></a>
+    <div class="nav-links">
+      <a href="roster.html" data-page="roster">Staff Roster</a>
+      <a href="changelog.html" data-page="changelog">Changelog</a>
+      <a class="btn btn-primary" href="panel.html">Staff Panel</a>
+    </div>
+  </nav>
+
+  <section class="section">
+    <div class="section-head">
+      <h2>Staff Roster</h2>
+      <span class="muted" id="count"></span>
+    </div>
+    <div id="on-duty" style="margin-bottom:34px"></div>
+    <div id="roster"><p class="muted">Loading…</p></div>
+  </section>
+
+  <footer class="footer">
+    <span data-server-name>Texas State Roleplay</span>
+    <span><a href="#" data-invite>Discord</a></span>
+  </footer>
+
+</div>
+
+<script src="assets/config.js"></script>
+<script src="assets/app.js"></script>
+<script>
+  renderNav('roster');
+
+  async function load() {
+    try {
+      const [{ roster, count }, duty] = await Promise.all([api('/roster'), api('/staff')]);
+      document.querySelector('#count').textContent = `${count} member${count === 1 ? '' : 's'}`;
+
+      document.querySelector('#on-duty').innerHTML = duty.count
+        ? `<h3 style="font-size:18px;margin:0 0 14px">On Duty Right Now (${duty.count})</h3>
+           <table><thead><tr><th>Staff</th><th>Callsign</th><th>Rank</th><th>On shift</th></tr></thead><tbody>
+           ${duty.staff.map((s) => `<tr>
+              <td><span class="dot on"></span>${esc(s.name)}</td>
+              <td class="cs">${esc(s.callsign || '—')}</td>
+              <td>${esc(s.rank || '—')}</td>
+              <td>${s.minutes} min</td></tr>`).join('')}
+           </tbody></table>`
+        : '<h3 style="font-size:18px;margin:0 0 10px">On Duty Right Now</h3><p class="muted">Nobody is clocked in.</p>';
+
+      document.querySelector('#roster').innerHTML = roster.length
+        ? `<table><thead><tr><th>Callsign</th><th>Member</th><th>Rank</th><th>Department</th><th>Status</th></tr></thead><tbody>
+           ${roster.map((r) => `<tr>
+              <td class="cs">${esc(r.callsign || '—')}</td>
+              <td>${esc(r.name)}</td>
+              <td>${esc(r.rank || '—')}</td>
+              <td>${esc(r.department || '—')}</td>
+              <td><span class="dot ${r.onDuty ? 'on' : 'off'}"></span>${r.onDuty ? 'On duty' : 'Off duty'}</td>
+            </tr>`).join('')}
+           </tbody></table>`
+        : '<p class="muted">No roster entries yet. Staff add them in Discord with <code>/roster set</code>.</p>';
+    } catch (err) {
+      document.querySelector('#roster').innerHTML = `<p class="muted">Could not reach the bot (${esc(err.message)}). Check the API link in assets/config.js.</p>`;
+    }
+  }
+  load();
+  setInterval(load, 30000);
+</script>
+</body>
+</html>

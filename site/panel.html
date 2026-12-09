@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Staff Panel · Texas State Roleplay</title>
+<link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+<div class="wrap">
+
+  <nav class="nav">
+    <a class="brand" href="index.html"><span class="flag">★</span><span data-server-name>Texas State Roleplay</span></a>
+    <div class="nav-links">
+      <a href="roster.html" data-page="roster">Staff Roster</a>
+      <a href="changelog.html" data-page="changelog">Changelog</a>
+      <a class="btn btn-primary" href="panel.html">Staff Panel</a>
+    </div>
+  </nav>
+
+  <section class="section">
+    <div class="section-head"><h2>Staff Panel</h2><span class="muted" id="who"></span></div>
+
+    <!-- sign in -->
+    <div class="form" id="gate">
+      <div class="signin">
+        <p class="muted" style="margin-top:0">Sign in with your Discord account. Only members with a staff role in the TSRP server can post updates.</p>
+        <button class="btn btn-primary" id="login">Sign in with Discord</button>
+        <div class="who" id="gate-msg"></div>
+      </div>
+      <details style="margin-top:22px">
+        <summary class="muted" style="cursor:pointer;font-size:13px">Use a staff key instead</summary>
+        <label for="key">Staff key</label>
+        <input id="key" type="password" placeholder="Paste the staff key" autocomplete="off" />
+        <div style="margin-top:14px"><button class="btn" id="unlock">Unlock with key</button></div>
+        <p class="note">This is the <code>SITE_API_KEY</code> set on the bot in Render — a fallback for when Discord sign-in is unavailable.</p>
+      </details>
+    </div>
+
+    <!-- post an update -->
+    <div class="form" id="editor" style="display:none">
+      <label for="title">Update title</label>
+      <input id="title" maxlength="120" placeholder="Winter event starts Friday" />
+
+      <label for="tag">Label</label>
+      <select id="tag">
+        <option>Update</option><option>Event</option><option>Rules</option><option>Staff</option><option>Fix</option>
+      </select>
+
+      <label for="body">Details</label>
+      <textarea id="body" maxlength="4000" placeholder="What changed, when it starts, what players need to know…"></textarea>
+
+      <div style="margin-top:20px; display:flex; gap:12px">
+        <button class="btn btn-primary" id="post">Publish update</button>
+        <button class="btn" id="logout">Sign out</button>
+      </div>
+      <p class="note">Publishing puts it on the homepage and the changelog instantly, and posts it in the Discord updates channel.</p>
+      <div class="msg" id="msg"></div>
+    </div>
+
+    <div id="existing" style="margin-top:36px"></div>
+  </section>
+
+  <footer class="footer">
+    <span data-server-name>Texas State Roleplay</span>
+    <span><a href="#" data-invite>Discord</a></span>
+  </footer>
+
+</div>
+
+<script src="assets/config.js"></script>
+<script src="assets/app.js"></script>
+<script>
+  renderNav('panel');
+  const $ = (s) => document.querySelector(s);
+  let TOKEN = sessionStorage.getItem('tsrp_token') || '';
+  let KEY = sessionStorage.getItem('tsrp_key') || '';
+
+  // Pick up #token= / #error= handed back by the bot after Discord sign-in.
+  (function readHash() {
+    if (!location.hash) return;
+    const params = new URLSearchParams(location.hash.slice(1));
+    const t = params.get('token');
+    const e = params.get('error');
+    if (t) {
+      TOKEN = t;
+      sessionStorage.setItem('tsrp_token', t);
+    }
+    if (e) $('#gate-msg').textContent = e;
+    history.replaceState(null, '', location.pathname);
+  })();
+
+  function authHeaders(extra = {}) {
+    if (TOKEN) return { ...extra, Authorization: `Bearer ${TOKEN}` };
+    return { ...extra, 'x-api-key': KEY };
+  }
+
+  function show(unlocked, name, tier) {
+    $('#gate').style.display = unlocked ? 'none' : 'block';
+    $('#editor').style.display = unlocked ? 'block' : 'none';
+    $('#who').innerHTML = unlocked
+      ? (name ? `Signed in as <strong>${esc(name)}</strong> <span class="badge">${esc(tier || 'staff')}</span>` : 'Unlocked with staff key')
+      : '';
+    if (unlocked) listUpdates();
+  }
+
+  $('#login').onclick = () => {
+    const back = location.origin + location.pathname;
+    location.href = `${window.TSRP_CONFIG.API.replace(/\/$/, '')}/api/auth/login?return=${encodeURIComponent(back)}`;
+  };
+
+  $('#unlock').onclick = async () => {
+    const key = $('#key').value.trim();
+    if (!key) return;
+    $('#gate-msg').textContent = '';
+    try {
+      await api('/verify', { method: 'POST', headers: { 'x-api-key': key, 'Content-Type': 'application/json' }, body: '{}' });
+      KEY = key;
+      TOKEN = '';
+      sessionStorage.setItem('tsrp_key', key);
+      sessionStorage.removeItem('tsrp_token');
+      show(true);
+    } catch (err) {
+      $('#gate-msg').textContent = 'That key was rejected.';
+    }
+  };
+
+  $('#logout').onclick = () => {
+    sessionStorage.removeItem('tsrp_token');
+    sessionStorage.removeItem('tsrp_key');
+    TOKEN = ''; KEY = '';
+    show(false);
+  };
+
+  $('#post').onclick = async () => {
+    const payload = {
+      title: $('#title').value.trim(),
+      body: $('#body').value.trim(),
+      tag: $('#tag').value,
+    };
+    const msg = $('#msg');
+    msg.className = 'msg';
+    if (!payload.title || !payload.body) { msg.className = 'msg err'; msg.textContent = 'Title and details are both required.'; return; }
+    try {
+      await api('/changelog', {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(payload),
+      });
+      msg.className = 'msg ok';
+      msg.textContent = 'Published — it is live on the site now.';
+      $('#title').value = ''; $('#body').value = '';
+      listUpdates();
+    } catch (err) {
+      msg.className = 'msg err';
+      msg.textContent = err.message;
+    }
+  };
+
+  async function listUpdates() {
+    try {
+      const { updates } = await api('/changelog');
+      $('#existing').innerHTML = updates.length
+        ? '<h3 style="font-size:18px">Published updates</h3>' + updates.map((u) => `
+            <article class="update">
+              <h3>${esc(u.title)}</h3>
+              <div><span class="tag">${esc(u.tag)}</span><span class="stamp">${ago(u.at)} · ${esc(u.by)}</span>
+              <button class="btn" style="float:right;padding:6px 12px;font-size:13px" onclick="del('${u.id}')">Delete</button></div>
+              <p>${esc(u.body)}</p>
+            </article>`).join('')
+        : '';
+    } catch { /* ignore */ }
+  }
+
+  async function del(id) {
+    if (!confirm('Delete this update?')) return;
+    try {
+      await api(`/changelog/${id}`, { method: 'DELETE', headers: authHeaders() });
+      listUpdates();
+    } catch (err) { alert(err.message); }
+  }
+
+  // Validate an existing session on load.
+  (async function boot() {
+    if (TOKEN) {
+      try {
+        const me = await api('/auth/me', { headers: { Authorization: `Bearer ${TOKEN}` } });
+        show(true, me.name, me.tier);
+        return;
+      } catch {
+        sessionStorage.removeItem('tsrp_token');
+        TOKEN = '';
+      }
+    }
+    if (KEY) { show(true); return; }
+    show(false);
+
+    // Tell staff up front if sign-in has not been configured on the bot yet.
+    try {
+      const cfg = await api('/auth/config');
+      if (!cfg.enabled) {
+        $('#login').disabled = true;
+        $('#gate-msg').textContent = `Discord sign-in not set up yet (missing ${cfg.missing.join(', ')} on the bot). Use the staff key below.`;
+      }
+    } catch { /* older bot build */ }
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Changelog · Texas State Roleplay</title>
+<link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+<div class="wrap">
+
+  <nav class="nav">
+    <a class="brand" href="index.html"><span class="flag">★</span><span data-server-name>Texas State Roleplay</span></a>
+    <div class="nav-links">
+      <a href="roster.html" data-page="roster">Staff Roster</a>
+      <a href="changelog.html" data-page="changelog">Changelog</a>
+      <a class="btn btn-primary" href="panel.html">Staff Panel</a>
+    </div>
+  </nav>
+
+  <section class="section">
+    <div class="section-head">
+      <h2>Changelog</h2>
+      <span class="muted">Server updates, events and rule changes</span>
+    </div>
+    <div id="updates"><p class="muted">Loading…</p></div>
+  </section>
+
+  <footer class="footer">
+    <span data-server-name>Texas State Roleplay</span>
+    <span><a href="#" data-invite>Discord</a></span>
+  </footer>
+
+</div>
+
+<script src="assets/config.js"></script>
+<script src="assets/app.js"></script>
+<script>
+  renderNav('changelog');
+  api('/changelog')
+    .then((d) => renderUpdates('#updates', d.updates))
+    .catch((err) => { document.querySelector('#updates').innerHTML = `<p class="muted">Could not reach the bot (${esc(err.message)}).</p>`; });
+</script>
+</body>
+</html>
